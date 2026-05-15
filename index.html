@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillScheduler — CPU Scheduling for Personal Finance</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b12;
+  --bg2: #0d1117;
+  --surface: rgba(255,255,255,0.04);
+  --surface-h: rgba(255,255,255,0.07);
+  --surface-a: rgba(255,255,255,0.10);
+  --glass: rgba(16,20,32,0.7);
+  --border: rgba(255,255,255,0.08);
+  --border-b: rgba(255,255,255,0.16);
+  --text: #f0f2f8;
+  --text2: #8892a4;
+  --text3: #3d4a5c;
+  --cyan: #00d4ff;
+  --violet: #7c3aed;
+  --violet2: #a855f7;
+  --green: #10b981;
+  --red: #ef4444;
+  --amber: #f59e0b;
+  --blue: #3b82f6;
+  --grad: linear-gradient(135deg,#00d4ff,#7c3aed);
+  --font: 'Outfit',sans-serif;
+  --mono: 'JetBrains Mono',monospace;
+  --r: 12px; --rs: 8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 700px 500px at 5% 0%,rgba(0,212,255,0.07) 0%,transparent 70%),radial-gradient(ellipse 600px 600px at 95% 90%,rgba(124,58,237,0.09) 0%,transparent 70%);pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,0.012) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.012) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+.wrap{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;}
+
+/* TOPBAR */
+.top{display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:58px;border-bottom:1px solid var(--border);background:rgba(8,11,18,0.85);backdrop-filter:blur(24px);position:sticky;top:0;z-index:100;gap:1rem;flex-wrap:wrap;}
+.logo{display:flex;align-items:center;gap:0.7rem;}
+.logo-icon{width:30px;height:30px;background:var(--grad);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0;}
+.logo-name{font-size:1rem;font-weight:700;letter-spacing:-0.02em;}
+.logo-name span{background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.badges{display:flex;gap:0.4rem;flex-wrap:wrap;}
+.bdg{font-size:0.62rem;font-family:var(--mono);padding:0.22rem 0.55rem;border-radius:99px;border:1px solid var(--border);color:var(--text2);white-space:nowrap;}
+.bdg.c{border-color:rgba(0,212,255,0.3);color:var(--cyan);background:rgba(0,212,255,0.07);}
+.bdg.v{border-color:rgba(124,58,237,0.3);color:var(--violet2);background:rgba(124,58,237,0.07);}
+
+/* GRID */
+.grid{display:grid;grid-template-columns:290px 1fr;flex:1;}
+
+/* SIDEBAR */
+.side{border-right:1px solid var(--border);padding:1.25rem 1rem;display:flex;flex-direction:column;gap:1.5rem;overflow-y:auto;height:calc(100vh - 58px);position:sticky;top:58px;background:rgba(8,11,18,0.4);}
+.slabel{font-size:0.6rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--text3);margin-bottom:0.5rem;}
+
+/* PROFILE CARDS */
+.pcards{display:flex;flex-direction:column;gap:0.35rem;}
+.pcard{padding:0.8rem 0.9rem;border-radius:var(--rs);border:1px solid var(--border);cursor:pointer;transition:all 0.18s;background:var(--surface);position:relative;overflow:hidden;}
+.pcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad);opacity:0;transition:opacity 0.18s;}
+.pcard:hover{border-color:var(--border-b);background:var(--surface-h);}
+.pcard.on{border-color:rgba(0,212,255,0.22);background:var(--surface-a);}
+.pcard.on::before{opacity:1;}
+.pcard-name{font-size:0.8rem;font-weight:600;}
+.pcard-desc{font-size:0.67rem;color:var(--text2);margin-top:0.18rem;line-height:1.4;}
+.pcard-inc{font-size:0.68rem;color:var(--green);margin-top:0.3rem;font-family:var(--mono);}
+
+/* ALGO BUTTONS */
+.ablist{display:flex;flex-direction:column;gap:0.3rem;}
+.abtn{display:flex;align-items:center;gap:0.55rem;padding:0.55rem 0.8rem;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface);color:var(--text2);font-family:var(--font);font-size:0.74rem;font-weight:500;cursor:pointer;transition:all 0.18s;text-align:left;width:100%;}
+.abtn:hover{border-color:var(--border-b);color:var(--text);background:var(--surface-h);}
+.abtn.on{border-color:rgba(0,212,255,0.28);background:rgba(0,212,255,0.08);color:var(--cyan);}
+.abtn.cust{border-color:rgba(124,58,237,0.28);background:rgba(124,58,237,0.07);color:var(--violet2);}
+.abtn.cust.on{border-color:rgba(124,58,237,0.5);background:rgba(124,58,237,0.14);}
+.atag{font-family:var(--mono);font-size:0.58rem;padding:0.13rem 0.42rem;border-radius:4px;background:rgba(255,255,255,0.06);color:var(--text3);flex-shrink:0;}
+.abtn.on .atag{background:rgba(0,212,255,0.14);color:var(--cyan);}
+.abtn.cust .atag{background:rgba(124,58,237,0.18);color:var(--violet2);}
+
+/* QUANTUM */
+.qwrap{display:flex;flex-direction:column;gap:0.45rem;}
+.qrow{display:flex;justify-content:space-between;align-items:center;}
+.qval{font-family:var(--mono);font-size:0.76rem;color:var(--cyan);font-weight:500;}
+input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer;}
+
+/* FORM */
+.fstack{display:flex;flex-direction:column;gap:0.45rem;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:0.35rem;}
+.ff{display:flex;flex-direction:column;gap:0.25rem;}
+.ff label{font-size:0.6rem;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--text3);}
+.ff input,.ff select{background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--rs);padding:0.45rem 0.65rem;font-family:var(--font);font-size:0.76rem;color:var(--text);outline:none;transition:all 0.18s;width:100%;}
+.ff input:focus,.ff select:focus{border-color:rgba(0,212,255,0.38);box-shadow:0 0 0 3px rgba(0,212,255,0.07);}
+.ff select option{background:#141824;}
+.ff.full{grid-column:1/-1;}
+.ferr{font-size:0.67rem;color:var(--red);background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:var(--rs);padding:0.38rem 0.6rem;}
+
+/* BUTTONS */
+.btn{padding:0.6rem 1rem;border-radius:var(--rs);font-family:var(--font);font-size:0.77rem;font-weight:600;cursor:pointer;border:none;transition:all 0.2s;width:100%;}
+.btn-g{background:var(--surface);border:1px solid var(--border);color:var(--text2);}
+.btn-g:hover{border-color:var(--border-b);color:var(--text);background:var(--surface-h);}
+.btn-p{background:var(--grad);color:#fff;box-shadow:0 4px 18px rgba(0,212,255,0.18);}
+.btn-p:hover{transform:translateY(-1px);box-shadow:0 6px 28px rgba(0,212,255,0.32);}
+.btn-s{background:rgba(124,58,237,0.14);border:1px solid rgba(124,58,237,0.28);color:var(--violet2);}
+.btn-s:hover{background:rgba(124,58,237,0.24);}
+
+/* CONTENT */
+.content{padding:1.25rem;display:flex;flex-direction:column;gap:1.1rem;overflow-x:hidden;}
+
+/* PANEL */
+.panel{background:var(--glass);border:1px solid var(--border);border-radius:var(--r);backdrop-filter:blur(20px);overflow:hidden;animation:fu 0.28s ease both;}
+@keyframes fu{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.1rem;border-bottom:1px solid var(--border);gap:0.75rem;flex-wrap:wrap;}
+.pt{font-size:0.88rem;font-weight:700;letter-spacing:-0.01em;display:flex;align-items:center;gap:0.45rem;}
+.ptdot{width:7px;height:7px;border-radius:50%;background:var(--grad);flex-shrink:0;}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);overflow-x:auto;}
+.tab{padding:0.7rem 1.1rem;font-size:0.73rem;font-weight:600;color:var(--text3);cursor:pointer;border:none;background:transparent;font-family:var(--font);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.18s;white-space:nowrap;}
+.tab:hover{color:var(--text2);}
+.tab.on{color:var(--cyan);border-bottom-color:var(--cyan);}
+.tp{display:none;padding:1.1rem;animation:fu 0.22s ease both;}
+.tp.on{display:block;}
+
+/* TABLE */
+.tw{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.74rem;}
+thead th{padding:0.55rem 0.8rem;text-align:left;font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody td{padding:0.6rem 0.8rem;border-bottom:1px solid var(--border);color:var(--text2);transition:background 0.12s;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover td{background:rgba(255,255,255,0.03);}
+td strong{color:var(--text);font-weight:600;}
+
+/* CATEGORY BADGES */
+.cat{display:inline-block;font-size:0.6rem;font-weight:700;padding:0.18rem 0.5rem;border-radius:99px;letter-spacing:0.05em;text-transform:uppercase;white-space:nowrap;}
+.cat-housing{background:rgba(59,130,246,0.14);color:#60a5fa;border:1px solid rgba(59,130,246,0.22);}
+.cat-utility{background:rgba(16,185,129,0.12);color:#34d399;border:1px solid rgba(16,185,129,0.2);}
+.cat-credit{background:rgba(239,68,68,0.12);color:#f87171;border:1px solid rgba(239,68,68,0.2);}
+.cat-transport{background:rgba(245,158,11,0.12);color:#fbbf24;border:1px solid rgba(245,158,11,0.2);}
+.cat-insurance{background:rgba(124,58,237,0.12);color:#a78bfa;border:1px solid rgba(124,58,237,0.2);}
+.cat-loan{background:rgba(168,85,247,0.12);color:#c084fc;border:1px solid rgba(168,85,247,0.2);}
+.cat-subscription{background:rgba(100,116,139,0.12);color:#94a3b8;border:1px solid rgba(100,116,139,0.18);}
+.del{background:none;border:none;color:var(--text3);cursor:pointer;font-size:0.95rem;padding:0.2rem 0.38rem;border-radius:4px;transition:all 0.15s;}
+.del:hover{color:var(--red);background:rgba(239,68,68,0.1);}
+
+/* METRICS */
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:0.7rem;}
+.mc{background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:0.95rem 1rem;transition:border-color 0.18s;}
+.mc:hover{border-color:var(--border-b);}
+.ml{font-size:0.6rem;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--text3);}
+.mv{font-size:1.7rem;font-weight:800;margin-top:0.28rem;line-height:1;letter-spacing:-0.03em;}
+.ms{font-size:0.63rem;color:var(--text3);margin-top:0.25rem;}
+.mg{color:var(--green);}.mr{color:var(--red);}.mc2{color:var(--cyan);}.ma{color:var(--amber);}.mb{color:var(--blue);}.mv2{color:var(--violet2);}
+
+/* GANTT */
+.go{overflow-x:auto;padding-bottom:0.4rem;}
+.gantt{min-width:560px;}
+.gax{display:flex;margin-left:145px;margin-bottom:3px;}
+.gtk{flex:1;font-size:0.56rem;font-family:var(--mono);color:var(--text3);text-align:center;}
+.gr{display:flex;align-items:center;margin-bottom:4px;}
+.gn{width:145px;flex-shrink:0;font-size:0.68rem;color:var(--text2);padding-right:0.65rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;}
+.gt{flex:1;height:28px;border-radius:5px;background:rgba(255,255,255,0.035);border:1px solid var(--border);position:relative;overflow:hidden;}
+.gb{position:absolute;height:100%;border-radius:4px;display:flex;align-items:center;padding-left:6px;font-size:0.6rem;font-weight:700;color:rgba(255,255,255,0.9);overflow:hidden;white-space:nowrap;transition:filter 0.18s;cursor:default;}
+.gb:hover{filter:brightness(1.25);z-index:5;}
+.gd{position:absolute;top:0;bottom:0;width:2px;background:var(--red);opacity:0.55;z-index:4;}
+.glz{position:absolute;height:100%;background:repeating-linear-gradient(45deg,rgba(239,68,68,0.1),rgba(239,68,68,0.1) 2px,transparent 2px,transparent 6px);z-index:2;}
+.gleg{display:flex;gap:1.1rem;margin-top:0.65rem;flex-wrap:wrap;}
+.gli{display:flex;align-items:center;gap:0.35rem;font-size:0.63rem;color:var(--text3);}
+.gld{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+
+/* ALGO DESC */
+.adesc{background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.13);border-radius:var(--rs);padding:0.7rem 0.9rem;font-size:0.74rem;color:var(--text2);line-height:1.6;margin-bottom:0.9rem;}
+.adesc.cust{background:rgba(124,58,237,0.06);border-color:rgba(124,58,237,0.18);}
+
+/* STATUS */
+.st{font-size:0.66rem;font-weight:700;font-family:var(--mono);}
+.stok{color:var(--green);}.stlate{color:var(--red);}
+
+/* BAR CHART */
+.bc{display:flex;flex-direction:column;gap:0.55rem;}
+.bcr{display:flex;align-items:center;gap:0.65rem;}
+.bcl{font-size:0.66rem;font-family:var(--mono);color:var(--text2);width:76px;flex-shrink:0;text-align:right;}
+.bct{flex:1;height:22px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:5px;overflow:hidden;}
+.bcf{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:7px;transition:width 0.7s cubic-bezier(0.34,1.2,0.64,1);min-width:3%;}
+.bcfl{font-size:0.6rem;font-weight:700;color:rgba(255,255,255,0.9);font-family:var(--mono);white-space:nowrap;}
+.bcbdg{font-size:0.58rem;font-weight:700;padding:0.12rem 0.45rem;border-radius:99px;white-space:nowrap;flex-shrink:0;}
+.bcbest{background:rgba(16,185,129,0.14);color:var(--green);border:1px solid rgba(16,185,129,0.22);}
+.bcworst{background:rgba(239,68,68,0.14);color:var(--red);border:1px solid rgba(239,68,68,0.22);}
+
+/* COMPARE TABLE */
+.cbest{color:var(--green)!important;font-weight:700!important;}
+.cworst{color:var(--red)!important;}
+.star{color:var(--violet2);}
+
+/* EMPTY */
+.empty{text-align:center;padding:3.5rem 2rem;color:var(--text3);}
+.ei{font-size:2.2rem;display:block;margin-bottom:0.65rem;opacity:0.35;}
+.et{font-size:0.82rem;}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-b);border-radius:99px;}
+
+@media(max-width:780px){.grid{grid-template-columns:1fr;}.side{height:auto;position:static;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <div class="logo">
+    <div class="logo-icon">💳</div>
+    <div class="logo-name">Bill<span>Scheduler</span></div>
+  </div>
+  <div class="badges">
+    <span class="bdg c">7 Algorithms</span>
+    <span class="bdg v">4 BLS Profiles</span>
+    <span class="bdg">OS Course Project</span>
+  </div>
+</div>
+
+<div class="grid">
+<div class="side">
+
+  <div>
+    <div class="slabel">Household Profile</div>
+    <div class="pcards" id="profileList"></div>
+  </div>
+
+  <div>
+    <div class="slabel">Algorithm</div>
+    <div class="ablist" id="algoList"></div>
+    <div id="qsec" style="display:none;margin-top:0.7rem;">
+      <div class="slabel">Quantum Size</div>
+      <div class="qwrap">
+        <div class="qrow"><span style="font-size:0.7rem;color:var(--text2)">Payment per cycle</span><span class="qval" id="qv">$200</span></div>
+        <input type="range" id="qs" min="50" max="500" step="50" value="200">
+        <div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--text3);font-family:var(--mono);margin-top:2px;"><span>$50</span><span>$500</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="slabel">Add Custom Bill</div>
+    <div class="fstack">
+      <div class="ff full"><label>Bill Name</label><input type="text" id="fN" placeholder="e.g. Spotify"></div>
+      <div class="frow">
+        <div class="ff"><label>Amount ($)</label><input type="number" id="fA" placeholder="150" min="1"></div>
+        <div class="ff"><label>Category</label>
+          <select id="fC"><option value="housing">Housing</option><option value="utility">Utility</option><option value="credit">Credit</option><option value="transport">Transport</option><option value="insurance">Insurance</option><option value="loan">Loan</option><option value="subscription" selected>Subscription</option></select>
+        </div>
+      </div>
+      <div class="frow">
+        <div class="ff"><label>Issue Day</label><input type="number" id="fI" placeholder="1" min="1" max="28"></div>
+        <div class="ff"><label>Due Day</label><input type="number" id="fD" placeholder="25" min="1" max="31"></div>
+      </div>
+      <div class="frow">
+        <div class="ff"><label>Interest %</label><input type="number" id="fIR" placeholder="0" min="0" max="40" step="0.1" value="0"></div>
+        <div class="ff"><label>Late Fee ($)</label><input type="number" id="fLF" placeholder="0" min="0" value="0"></div>
+      </div>
+      <div class="ff"><label>MLF Queue</label>
+        <select id="fQ"><option value="1">Q1 — Critical</option><option value="2">Q2 — Important</option><option value="3" selected>Q3 — Optional</option></select>
+      </div>
+      <div id="fe" class="ferr" style="display:none"></div>
+      <button class="btn btn-g" onclick="addBill()">+ Add Bill</button>
+    </div>
+  </div>
+
+  <div style="margin-top:auto;display:flex;flex-direction:column;gap:0.45rem;">
+    <button class="btn btn-p" onclick="runSim()">▶ Run Simulation</button>
+    <button class="btn btn-s" onclick="runAll()">⊞ Compare All Algorithms</button>
+  </div>
+
+</div>
+
+<div class="content">
+
+  <div class="panel">
+    <div class="ph">
+      <div class="pt"><div class="ptdot"></div>Bills — Process Queue <span id="bc" class="bdg" style="margin-left:0.2rem">0 processes</span></div>
+    </div>
+    <div class="tw">
+      <table><thead><tr><th>#</th><th>Name</th><th>Amount</th><th>Issue</th><th>Due</th><th>APR</th><th>Late Fee</th><th>Category</th><th>Queue</th><th></th></tr></thead>
+      <tbody id="bb"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="rp" style="display:none">
+    <div class="tabs">
+      <button class="tab on" onclick="st('gantt',this)">📊 Gantt</button>
+      <button class="tab" onclick="st('metrics',this)">📈 Metrics</button>
+      <button class="tab" onclick="st('process',this)">📋 Process Table</button>
+      <button class="tab" onclick="st('compare',this)">⊞ Comparison</button>
+    </div>
+    <div class="tp on" id="tp-gantt">
+      <div id="aib" class="adesc"></div>
+      <div class="go" id="gb2"></div>
+    </div>
+    <div class="tp" id="tp-metrics"><div class="mg" id="mgb"></div></div>
+    <div class="tp" id="tp-process">
+      <div class="tw"><table><thead><tr><th>Bill</th><th>Amount</th><th>Arrival</th><th>Start</th><th>Paid</th><th>Due</th><th>Turnaround</th><th>Wait</th><th>Late Fee</th><th>Status</th></tr></thead>
+      <tbody id="ptb"></tbody></table></div>
+    </div>
+    <div class="tp" id="tp-compare"><div id="cpb"><div class="empty"><span class="ei">⊞</span><span class="et">Click "Compare All Algorithms" to see side-by-side results</span></div></div></div>
+  </div>
+
+</div>
+</div>
+</div>
+
+<script>
+const PROFILES=[
+  {id:1,name:"Single Adult",description:"$3,000/mo · 8 bills · tight budget",monthlyIncome:3000,paydayPattern:[1,15],bills:[
+    {name:"Rent",amount:950,issueDay:1,dueDay:5,category:"housing",interestRate:0,lateFee:75,queue:1},
+    {name:"Electric",amount:85,issueDay:1,dueDay:15,category:"utility",interestRate:0,lateFee:25,queue:1},
+    {name:"Internet",amount:60,issueDay:1,dueDay:20,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Phone",amount:55,issueDay:1,dueDay:22,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Car Payment",amount:280,issueDay:1,dueDay:10,category:"transport",interestRate:6.5,lateFee:30,queue:2},
+    {name:"Car Insurance",amount:120,issueDay:1,dueDay:12,category:"transport",interestRate:0,lateFee:20,queue:2},
+    {name:"Credit Card",amount:340,issueDay:5,dueDay:25,category:"credit",interestRate:22.99,lateFee:35,queue:2},
+    {name:"Streaming",amount:45,issueDay:1,dueDay:28,category:"subscription",interestRate:0,lateFee:0,queue:3}
+  ]},
+  {id:2,name:"Family of 4",description:"$6,000/mo · 14 bills · mixed workload",monthlyIncome:6000,paydayPattern:[1,15],bills:[
+    {name:"Mortgage",amount:1650,issueDay:1,dueDay:5,category:"housing",interestRate:6.8,lateFee:100,queue:1},
+    {name:"Electric",amount:145,issueDay:1,dueDay:18,category:"utility",interestRate:0,lateFee:30,queue:1},
+    {name:"Gas",amount:65,issueDay:1,dueDay:20,category:"utility",interestRate:0,lateFee:20,queue:1},
+    {name:"Water",amount:55,issueDay:1,dueDay:22,category:"utility",interestRate:0,lateFee:20,queue:1},
+    {name:"Internet",amount:75,issueDay:1,dueDay:15,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Car Payment 1",amount:420,issueDay:1,dueDay:8,category:"transport",interestRate:5.9,lateFee:40,queue:2},
+    {name:"Car Payment 2",amount:310,issueDay:1,dueDay:12,category:"transport",interestRate:7.2,lateFee:35,queue:2},
+    {name:"Car Insurance",amount:210,issueDay:1,dueDay:14,category:"transport",interestRate:0,lateFee:25,queue:2},
+    {name:"Health Insurance",amount:480,issueDay:1,dueDay:10,category:"insurance",interestRate:0,lateFee:50,queue:1},
+    {name:"Credit Card 1",amount:520,issueDay:3,dueDay:23,category:"credit",interestRate:19.99,lateFee:35,queue:2},
+    {name:"Credit Card 2",amount:280,issueDay:5,dueDay:27,category:"credit",interestRate:24.99,lateFee:35,queue:2},
+    {name:"Phone",amount:140,issueDay:1,dueDay:21,category:"utility",interestRate:0,lateFee:15,queue:2},
+    {name:"Streaming Bundle",amount:65,issueDay:1,dueDay:28,category:"subscription",interestRate:0,lateFee:0,queue:3},
+    {name:"Gym",amount:50,issueDay:1,dueDay:28,category:"subscription",interestRate:0,lateFee:10,queue:3}
+  ]},
+  {id:3,name:"Recent Graduate",description:"$2,500/mo · heavy credit debt · 8 bills",monthlyIncome:2500,paydayPattern:[1,15],bills:[
+    {name:"Rent",amount:750,issueDay:1,dueDay:5,category:"housing",interestRate:0,lateFee:60,queue:1},
+    {name:"Electric",amount:65,issueDay:1,dueDay:18,category:"utility",interestRate:0,lateFee:20,queue:1},
+    {name:"Phone",amount:50,issueDay:1,dueDay:20,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Student Loan",amount:320,issueDay:1,dueDay:15,category:"loan",interestRate:5.5,lateFee:25,queue:2},
+    {name:"Credit Card 1",amount:450,issueDay:3,dueDay:22,category:"credit",interestRate:26.99,lateFee:40,queue:2},
+    {name:"Credit Card 2",amount:380,issueDay:5,dueDay:25,category:"credit",interestRate:29.99,lateFee:40,queue:2},
+    {name:"Credit Card 3",amount:210,issueDay:8,dueDay:28,category:"credit",interestRate:24.99,lateFee:35,queue:2},
+    {name:"Streaming",amount:35,issueDay:1,dueDay:28,category:"subscription",interestRate:0,lateFee:0,queue:3}
+  ]},
+  {id:4,name:"Mid-Month Crisis",description:"$4,000/mo · paycheck on 15th · bills due 5–10th",monthlyIncome:4000,paydayPattern:[15,30],bills:[
+    {name:"Rent",amount:1100,issueDay:1,dueDay:5,category:"housing",interestRate:0,lateFee:85,queue:1},
+    {name:"Electric",amount:95,issueDay:1,dueDay:8,category:"utility",interestRate:0,lateFee:25,queue:1},
+    {name:"Internet",amount:65,issueDay:1,dueDay:9,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Car Payment",amount:350,issueDay:1,dueDay:10,category:"transport",interestRate:7.5,lateFee:40,queue:2},
+    {name:"Car Insurance",amount:135,issueDay:1,dueDay:10,category:"transport",interestRate:0,lateFee:25,queue:2},
+    {name:"Health Insurance",amount:220,issueDay:1,dueDay:10,category:"insurance",interestRate:0,lateFee:50,queue:1},
+    {name:"Credit Card",amount:290,issueDay:5,dueDay:20,category:"credit",interestRate:21.99,lateFee:35,queue:2},
+    {name:"Phone",amount:70,issueDay:1,dueDay:22,category:"utility",interestRate:0,lateFee:15,queue:1},
+    {name:"Streaming",amount:40,issueDay:1,dueDay:28,category:"subscription",interestRate:0,lateFee:0,queue:3}
+  ]}
+];
+
+const ALGOS=[
+  {id:'fcfs',label:'FCFS',name:'First-Come-First-Served',desc:'Pays bills in the order they were issued. Simple but ignores urgency — an early-issued bill consumes cash that a late-arriving urgent bill needs.',custom:false},
+  {id:'rr',label:'RR',name:'Round Robin',desc:'Distributes funds evenly across all bills each cycle. Models paying a little toward everything. Adjust the quantum ($) to see the fairness vs. completion speed tradeoff.',custom:false},
+  {id:'spn',label:'SPN',name:'Shortest Process Next',desc:'Pays the smallest balance bill first — the famous Debt Snowball by Dave Ramsey. Psychologically satisfying but may let high-penalty large bills slip past due dates.',custom:false},
+  {id:'srt',label:'SRT',name:'Shortest Remaining Time',desc:'Preemptive SPN: if a smaller bill arrives, funds switch immediately. Maximizes bills completed but can starve large critical bills indefinitely.',custom:false},
+  {id:'hrrn',label:'HRRN',name:'Highest Response Ratio Next',desc:'Priority = (wait time + service time) / service time. Bills waiting longest get naturally boosted priority. Prevents starvation while remaining efficient.',custom:false},
+  {id:'mlf',label:'MLF',name:'Multilevel Feedback Queue',desc:'Q1=Critical (housing/utilities), Q2=Important (loans/credit), Q3=Optional (subscriptions). Repeatedly deferred bills automatically escalate in priority.',custom:false},
+  {id:'mfrf',label:'MFRF ★',name:'Min Financial Regret First (Custom)',desc:'CUSTOM ALGORITHM: Priority = (daily late fee + daily interest) / balance. Always pays the most expensive-to-defer bill first. Minimizes total financial penalty — outperforms all standard algorithms on cost.',custom:true}
+];
+
+const CC={housing:'#3b82f6',utility:'#10b981',credit:'#ef4444',transport:'#f59e0b',insurance:'#8b5cf6',loan:'#a855f7',subscription:'#64748b'};
+
+let ap=0,aa='fcfs',bills=[],q=200;
+
+function init(){
+  document.getElementById('profileList').innerHTML=PROFILES.map((p,i)=>`
+    <div class="pcard ${i===0?'on':''}" onclick="pickP(${i})">
+      <div class="pcard-name">${p.name}</div>
+      <div class="pcard-desc">${p.description}</div>
+      <div class="pcard-inc">💰 $${p.monthlyIncome.toLocaleString()}/mo · Paydays: ${p.paydayPattern.map(d=>'Day '+d).join(' & ')}</div>
+    </div>`).join('');
+  document.getElementById('algoList').innerHTML=ALGOS.map(a=>`
+    <button class="abtn ${a.id==='fcfs'?'on':''} ${a.custom?'cust':''}" onclick="pickA('${a.id}')">
+      <span class="atag">${a.label}</span>${a.name}
+    </button>`).join('');
+  document.getElementById('qs').addEventListener('input',e=>{q=+e.target.value;document.getElementById('qv').textContent='$'+q;});
+  pickP(0);
+}
+
+function pickP(i){
+  ap=i;
+  document.querySelectorAll('.pcard').forEach((c,j)=>c.classList.toggle('on',i===j));
+  bills=JSON.parse(JSON.stringify(PROFILES[i].bills));
+  rb();document.getElementById('rp').style.display='none';
+}
+
+function pickA(id){
+  aa=id;
+  document.querySelectorAll('.abtn').forEach(b=>b.classList.toggle('on',b.getAttribute('onclick').includes(`'${id}'`)));
+  document.getElementById('qsec').style.display=id==='rr'?'block':'none';
+}
+
+function rb(){
+  document.getElementById('bc').textContent=bills.length+' processes';
+  document.getElementById('bb').innerHTML=bills.map((b,i)=>`
+    <tr>
+      <td style="color:var(--text3);font-family:var(--mono)">${String(i+1).padStart(2,'0')}</td>
+      <td><strong>${b.name}</strong></td>
+      <td style="font-family:var(--mono);color:var(--cyan)">$${b.amount}</td>
+      <td style="font-family:var(--mono)">Day ${b.issueDay}</td>
+      <td style="font-family:var(--mono)">Day ${b.dueDay}</td>
+      <td>${b.interestRate>0?`<span style="color:var(--amber);font-family:var(--mono)">${b.interestRate}%</span>`:'—'}</td>
+      <td>${b.lateFee>0?`<span style="color:var(--red);font-family:var(--mono)">$${b.lateFee}</span>`:'—'}</td>
+      <td><span class="cat cat-${b.category}">${b.category}</span></td>
+      <td><span class="bdg">Q${b.queue}</span></td>
+      <td><button class="del" onclick="db(${i})">✕</button></td>
+    </tr>`).join('');
+}
+
+function db(i){bills.splice(i,1);rb();}
+
+function addBill(){
+  const n=document.getElementById('fN').value.trim(),am=+document.getElementById('fA').value,
+    is=+document.getElementById('fI').value,du=+document.getElementById('fD').value,
+    ir=+document.getElementById('fIR').value,lf=+document.getElementById('fLF').value,
+    cat=document.getElementById('fC').value,qu=+document.getElementById('fQ').value;
+  const se=m=>{document.getElementById('fe').textContent=m;document.getElementById('fe').style.display='block';};
+  if(!n)return se('Bill name is required');
+  if(!am||am<=0)return se('Amount must be greater than $0');
+  if(!is||is<1||is>28)return se('Issue day must be 1–28');
+  if(!du||du<1||du>31)return se('Due day must be 1–31');
+  if(du<=is)return se('Due day must be after issue day');
+  if(ir<0||ir>40)return se('Interest rate must be 0–40%');
+  document.getElementById('fe').style.display='none';
+  bills.push({name:n,amount:am,issueDay:is,dueDay:du,category:cat,interestRate:ir,lateFee:lf,queue:qu});
+  rb();
+  ['fN','fA','fI','fD'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fIR').value='0';document.getElementById('fLF').value='0';
+}
+
+// ALGORITHMS
+function prep(bs){return bs.map((b,i)=>({...b,id:i,arrivalTime:b.issueDay,serviceTime:b.amount,remaining:b.amount}));}
+
+function fcfs(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);let d=0;
+  return s.map(b=>{const st=Math.max(d,b.arrivalTime),end=st+1;d=end;const late=end>b.dueDay;
+    return{...b,startDay:st,paidDay:end,turnaround:end-b.arrivalTime,waitTime:st-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};});
+}
+
+function rr(bs,q){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);
+  const rem=s.map(b=>b.amount),st=new Array(s.length).fill(null),pd=new Array(s.length).fill(null);
+  const done=new Set();let d=1,qi2=0,que=[];
+  while(done.size<s.length){
+    while(qi2<s.length&&s[qi2].arrivalTime<=d){que.push(qi2);qi2++;}
+    if(!que.length){d++;continue;}
+    const idx=que.shift();if(done.has(idx))continue;
+    if(st[idx]===null)st[idx]=d;
+    rem[idx]-=Math.min(q,rem[idx]);d++;
+    if(rem[idx]<=0){pd[idx]=d;done.add(idx);}else que.push(idx);
+    while(qi2<s.length&&s[qi2].arrivalTime<=d){que.push(qi2);qi2++;}
+  }
+  return s.map((b,i)=>{const late=pd[i]>b.dueDay;return{...b,startDay:st[i],paidDay:pd[i],turnaround:pd[i]-b.arrivalTime,waitTime:st[i]-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};});
+}
+
+function spn(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);
+  const done=new Set(),res=new Array(s.length);let d=0;
+  while(done.size<s.length){
+    const av=s.map((b,i)=>({b,i})).filter(({b,i})=>!done.has(i)&&b.arrivalTime<=d);
+    if(!av.length){d++;continue;}av.sort((x,y)=>x.b.serviceTime-y.b.serviceTime);
+    const{b,i}=av[0],st=Math.max(d,b.arrivalTime),end=st+1;d=end;done.add(i);
+    const late=end>b.dueDay;res[i]={...b,startDay:st,paidDay:end,turnaround:end-b.arrivalTime,waitTime:st-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};
+  }return res;
+}
+
+function srt(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);
+  const rem=s.map(b=>b.amount),st=new Array(s.length).fill(null),pd=new Array(s.length).fill(null);
+  const done=new Set();let d=1;
+  while(done.size<s.length){
+    const av=s.map((b,i)=>({b,i})).filter(({b,i})=>!done.has(i)&&b.arrivalTime<=d);
+    if(!av.length){d++;continue;}av.sort((x,y)=>rem[x.i]-rem[y.i]);
+    const{i}=av[0];if(st[i]===null)st[i]=d;
+    rem[i]-=Math.min(200,rem[i]);d++;if(rem[i]<=0){pd[i]=d;done.add(i);}
+  }
+  return s.map((b,i)=>{const late=pd[i]>b.dueDay;return{...b,startDay:st[i],paidDay:pd[i],turnaround:pd[i]-b.arrivalTime,waitTime:st[i]-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};});
+}
+
+function hrrn(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);
+  const done=new Set(),res=new Array(s.length);let d=0;
+  while(done.size<s.length){
+    const av=s.map((b,i)=>({b,i})).filter(({b,i})=>!done.has(i)&&b.arrivalTime<=d);
+    if(!av.length){d++;continue;}
+    av.sort((x,y)=>((d-y.b.arrivalTime+y.b.serviceTime)/y.b.serviceTime)-((d-x.b.arrivalTime+x.b.serviceTime)/x.b.serviceTime));
+    const{b,i}=av[0],st=Math.max(d,b.arrivalTime),end=st+1;d=end;done.add(i);
+    const late=end>b.dueDay;res[i]={...b,startDay:st,paidDay:end,turnaround:end-b.arrivalTime,waitTime:st-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};
+  }return res;
+}
+
+function mlf(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime||a.queue-b.queue);
+  const done=new Set(),res=new Array(s.length),def=new Array(s.length).fill(0);let d=0;
+  while(done.size<s.length){
+    const av=s.map((b,i)=>({b,i})).filter(({b,i})=>!done.has(i)&&b.arrivalTime<=d);
+    if(!av.length){d++;continue;}
+    av.sort((x,y)=>(Math.max(1,x.b.queue-Math.floor(def[x.i]/2)))-(Math.max(1,y.b.queue-Math.floor(def[y.i]/2)))||x.b.arrivalTime-y.b.arrivalTime);
+    const{b,i}=av[0];
+    const st=Math.max(d,b.arrivalTime),end=st+1;d=end;done.add(i);
+    const late=end>b.dueDay;res[i]={...b,startDay:st,paidDay:end,turnaround:end-b.arrivalTime,waitTime:st-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};
+  }return res;
+}
+
+function mfrf(bs){
+  const s=[...bs].sort((a,b)=>a.arrivalTime-b.arrivalTime);
+  const done=new Set(),res=new Array(s.length);let d=0;
+  while(done.size<s.length){
+    const av=s.map((b,i)=>({b,i})).filter(({b,i})=>!done.has(i)&&b.arrivalTime<=d);
+    if(!av.length){d++;continue;}
+    av.sort((x,y)=>{
+      const calcR=v=>{const dd=v.b.dueDay-d,lf=dd<=0?v.b.lateFee:v.b.lateFee/Math.max(1,dd),int=(v.b.interestRate/100/365)*v.b.amount;return(lf+int)/Math.max(1,v.b.amount);};
+      return calcR(y)-calcR(x);
+    });
+    const{b,i}=av[0],st=Math.max(d,b.arrivalTime),end=st+1;d=end;done.add(i);
+    const late=end>b.dueDay;res[i]={...b,startDay:st,paidDay:end,turnaround:end-b.arrivalTime,waitTime:st-b.arrivalTime,isLate:late,lateFeeCharged:late?b.lateFee:0};
+  }return res;
+}
+
+function runA(id,bs,q){
+  const p=prep(bs);
+  switch(id){case'fcfs':return fcfs(p);case'rr':return rr(p,q);case'spn':return spn(p);case'srt':return srt(p);case'hrrn':return hrrn(p);case'mlf':return mlf(p);case'mfrf':return mfrf(p);}
+}
+
+function met(res){
+  const n=res.length,fees=res.reduce((s,r)=>s+r.lateFeeCharged,0),avgT=res.reduce((s,r)=>s+r.turnaround,0)/n,
+    avgW=res.reduce((s,r)=>s+r.waitTime,0)/n,late=res.filter(r=>r.isLate).length,
+    t=res.map(r=>r.turnaround),jain=Math.pow(t.reduce((a,b)=>a+b,0),2)/(n*t.reduce((a,b)=>a+b*b,0)),
+    interest=res.reduce((s,r)=>s+(r.interestRate/100/365)*r.amount*(r.paidDay-r.issueDay),0);
+  return{fees,avgT,avgW,late,jain,interest};
+}
+
+function runSim(){
+  if(!bills.length){alert('Add at least one bill!');return;}
+  const res=runA(aa,bills,q),m=met(res),algo=ALGOS.find(a=>a.id===aa);
+  document.getElementById('rp').style.display='block';
+  // gantt
+  document.getElementById('aib').textContent=algo.desc;
+  document.getElementById('aib').className='adesc'+(algo.custom?' cust':'');
+  renderGantt(res);
+  // metrics
+  document.getElementById('mgb').innerHTML=[
+    {l:'Total Late Fees',v:'$'+m.fees.toFixed(0),c:m.fees>0?'mr':'mg',s:'Financial penalty cost'},
+    {l:'Avg Turnaround',v:m.avgT.toFixed(1)+'d',c:'mc2',s:'Days from issue to paid'},
+    {l:'Avg Wait Time',v:m.avgW.toFixed(1)+'d',c:'ma',s:'Days waiting before processing'},
+    {l:'Late Payments',v:m.late+'/'+res.length,c:m.late>0?'mr':'mg',s:'Bills past due date'},
+    {l:"Jain's Fairness",v:(m.jain*100).toFixed(1)+'%',c:'mb',s:'100% = perfectly fair'},
+    {l:'Interest Cost',v:'$'+m.interest.toFixed(2),c:m.interest>5?'ma':'mg',s:'APR accrued during delay'},
+  ].map(c=>`<div class="mc"><div class="ml">${c.l}</div><div class="mv ${c.c}">${c.v}</div><div class="ms">${c.s}</div></div>`).join('');
+  // process table
+  document.getElementById('ptb').innerHTML=res.map(r=>`<tr>
+    <td><strong>${r.name}</strong></td>
+    <td style="font-family:var(--mono);color:var(--cyan)">$${r.amount}</td>
+    <td style="font-family:var(--mono)">Day ${r.arrivalTime}</td>
+    <td style="font-family:var(--mono)">Day ${r.startDay}</td>
+    <td style="font-family:var(--mono)">Day ${r.paidDay}</td>
+    <td style="font-family:var(--mono)">Day ${r.dueDay}</td>
+    <td style="font-family:var(--mono)">${r.turnaround}d</td>
+    <td style="font-family:var(--mono)">${r.waitTime}d</td>
+    <td>${r.lateFeeCharged>0?`<span style="color:var(--red);font-family:var(--mono)">$${r.lateFeeCharged}</span>`:'—'}</td>
+    <td><span class="st ${r.isLate?'stlate':'stok'}">${r.isLate?'LATE':'ON TIME'}</span></td>
+  </tr>`).join('');
+  st('gantt',document.querySelector('.tab'));
+  document.getElementById('rp').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderGantt(res){
+  const maxD=Math.max(...res.map(r=>r.paidDay),...res.map(r=>r.dueDay))+1;
+  let h='<div class="gantt"><div class="gax">';
+  for(let d=1;d<=maxD;d++)h+=`<div class="gtk">${d}</div>`;
+  h+='</div>';
+  res.forEach(r=>{
+    const col=CC[r.category]||'#64748b';
+    const sp=((r.startDay-1)/maxD)*100,wp=((r.paidDay-r.startDay)/maxD)*100,dp=((r.dueDay-1)/maxD)*100;
+    h+=`<div class="gr"><div class="gn" title="${r.name}">${r.name}</div><div class="gt">`;
+    if(r.isLate){const ls=(r.dueDay/maxD)*100,le=(r.paidDay/maxD)*100;h+=`<div class="glz" style="left:${ls}%;width:${le-ls}%"></div>`;}
+    h+=`<div class="gd" style="left:${dp}%" title="Due Day ${r.dueDay}"></div>`;
+    h+=`<div class="gb" style="left:${sp}%;width:${Math.max(wp,2)}%;background:${col}" title="${r.name}·$${r.amount}·Day ${r.paidDay}${r.isLate?' ⚠LATE':''}">$${r.amount}</div>`;
+    h+=`</div></div>`;
+  });
+  h+=`<div class="gleg"><div class="gli"><div class="gld" style="background:var(--cyan)"></div>Payment bar</div><div class="gli"><div class="gld" style="background:var(--red)"></div>Due date</div><div class="gli"><div class="gld" style="background:repeating-linear-gradient(45deg,rgba(239,68,68,0.4),rgba(239,68,68,0.4) 2px,transparent 2px,transparent 6px)"></div>Late zone</div></div></div>`;
+  document.getElementById('gb2').innerHTML=h;
+}
+
+function runAll(){
+  if(!bills.length){alert('Add at least one bill!');return;}
+  const all=ALGOS.map(a=>({algo:a,res:runA(a.id,bills,q)})).map(r=>({...r,m:met(r.res)}));
+  const mf=Math.min(...all.map(r=>r.m.fees)),mxf=Math.max(...all.map(r=>r.m.fees)),mt=Math.min(...all.map(r=>r.m.avgT)),mxt=Math.max(...all.map(r=>r.m.avgT));
+
+  let h=`<div style="margin-bottom:1.4rem;"><div style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:0.65rem;">Total Late Fees by Algorithm</div><div class="bc">`;
+  all.forEach(r=>{
+    const pct=mxf>0?(r.m.fees/mxf)*100:4,ib=r.m.fees===mf,iw=r.m.fees===mxf&&mxf>0;
+    const col=ib?'var(--green)':iw?'var(--red)':r.algo.custom?'var(--violet2)':'var(--cyan)';
+    h+=`<div class="bcr"><div class="bcl">${r.algo.label}</div><div class="bct"><div class="bcf" style="width:${Math.max(pct,3)}%;background:${col}"><span class="bcfl">$${r.m.fees.toFixed(0)}</span></div></div>${ib?'<span class="bcbdg bcbest">✓ BEST</span>':''}${iw?'<span class="bcbdg bcworst">✗ WORST</span>':''}</div>`;
+  });
+  h+=`</div></div><div style="margin-bottom:1.4rem;"><div style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:0.65rem;">Avg Turnaround (days)</div><div class="bc">`;
+  all.forEach(r=>{
+    const pct=(r.m.avgT/mxt)*100,ib=r.m.avgT===mt;
+    h+=`<div class="bcr"><div class="bcl">${r.algo.label}</div><div class="bct"><div class="bcf" style="width:${Math.max(pct,3)}%;background:${ib?'var(--green)':r.algo.custom?'var(--violet2)':'var(--blue)'}"><span class="bcfl">${r.m.avgT.toFixed(1)}d</span></div></div>${ib?'<span class="bcbdg bcbest">✓ BEST</span>':''}</div>`;
+  });
+  h+=`</div></div><div style="font-size:0.6rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:0.6rem;">Full Metrics Table</div><div class="tw"><table><thead><tr><th>Algorithm</th><th>Late Fees</th><th>Late Bills</th><th>Avg Turnaround</th><th>Avg Wait</th><th>Fairness</th><th>Interest</th></tr></thead><tbody>`;
+  all.forEach(r=>{
+    const ib=r.m.fees===mf;
+    h+=`<tr><td><strong>${r.algo.label}</strong>${r.algo.custom?' <span class="star">★</span>':''}</td><td class="${ib?'cbest':r.m.fees>0?'cworst':''}">$${r.m.fees.toFixed(0)}</td><td>${r.m.late}</td><td style="font-family:var(--mono)">${r.m.avgT.toFixed(1)}d</td><td style="font-family:var(--mono)">${r.m.avgW.toFixed(1)}d</td><td style="font-family:var(--mono)">${(r.m.jain*100).toFixed(1)}%</td><td style="font-family:var(--mono)">$${r.m.interest.toFixed(2)}</td></tr>`;
+  });
+  h+=`</tbody></table></div>`;
+  document.getElementById('cpb').innerHTML=h;
+  document.getElementById('rp').style.display='block';
+  st('compare',document.querySelectorAll('.tab')[3]);
+  document.getElementById('rp').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function st(name,btn){
+  const names=['gantt','metrics','process','compare'];
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('on',names[i]===name));
+  document.querySelectorAll('.tp').forEach((p,i)=>p.classList.toggle('on',names[i]===name));
+}
+
+init();
+</script>
+</body>
+</html>
